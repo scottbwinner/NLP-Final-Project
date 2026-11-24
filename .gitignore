@@ -1,0 +1,46 @@
+# --- Data & outputs ---
+data/
+results/
+*.jsonl
+
+# --- Model weights / Hugging Face cache ---
+*.safetensors
+*.bin
+*.pt
+*.pth
+.cache/
+hf_cache/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- Environment & secrets ---
+.env
+*.env
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# --- LaTeX build files ---
+*.aux
+*.log
+*.out
+*.bbl
+*.blg
+*.synctex.gz
+*.fdb_latexmk
+*.fls
+
+# --- Video ---
+*.mp4
+*.mov
+*.mkv
