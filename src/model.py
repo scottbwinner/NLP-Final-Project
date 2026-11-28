@@ -7,7 +7,9 @@ import pandas as pd
 import re
 
 MODEL_ID = "Qwen/Qwen3.5-4B"
-
+MAX_PREFILL_TOKENS = 1500
+VERBAL_MAX_NEW_TOKENS = 6
+SAMPLES_MAX_NEW_TOKENS = 256
 
 # ---------------------------- Prompt Formatting ----------------------------
 
@@ -60,7 +62,7 @@ def parse_rs(text):
     return matches[-1].upper() if matches else None
 
 # ------------------------------ Batching Helper ------------------------------
-def make_batches(lengths, max_tokens = 1500):
+def make_batches(lengths, max_tokens = MAX_PREFILL_TOKENS):
     # Sort by length (shortest first)
     order = sorted(range(len(lengths)), key=lambda i: lengths[i])
 
@@ -132,8 +134,8 @@ class ConfidenceModel:
         log_probs = torch.log_softmax(logits, dim=-1) # Turn logits into probabilities
 
         relevant_log_probs = []
-        for letter in token_map:
-            tokens = token_map[letter]
+        for option in token_map:
+            tokens = token_map[option]
             relevant_log_probs.append(log_probs[:, tokens])
 
         processed_log_probs = torch.stack(relevant_log_probs, dim=1)
@@ -153,7 +155,7 @@ class ConfidenceModel:
         with torch.no_grad():
             out = self.model.generate(
                 **inputs,
-                max_new_tokens=6,
+                max_new_tokens=VERBAL_MAX_NEW_TOKENS,
                 do_sample=False, # greedy: always take the single most likely token
                 eos_token_id=[248046, 248044],
                 pad_token_id=self.tok.pad_token_id
@@ -166,7 +168,7 @@ class ConfidenceModel:
 
 
     def reasoning_samples(self, prompt, n_samples=10, seed=0,
-                        max_prefill_tokens=1500, max_new_tokens=256):
+                        max_prefill_tokens=MAX_PREFILL_TOKENS, max_new_tokens=SAMPLES_MAX_NEW_TOKENS):
         """Generate n_samples reasoning samples for ONE question.
         Returns {"texts": [n_samples strings], "n_gen": [generated tokens per sample]}"""
 
