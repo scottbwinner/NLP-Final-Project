@@ -48,6 +48,27 @@ def ece(conf, correct, n_bins=10, strategy="uniform"):
     
     return ece
 
+def bin_stats(conf, correct, n_bins=10, strategy="uniform"):
+    """Per-bin mean confidence, accuracy and count (non-empty bins only).
+    Uses the same binning as ece()."""
+    conf, correct = clean(conf, correct)
+    if strategy == "uniform":
+        edges = np.linspace(0, 1, n_bins + 1)
+    elif strategy == "quantile":
+        edges = np.unique(np.quantile(conf, np.linspace(0, 1, n_bins + 1)))
+    else:
+        raise ValueError(strategy)
+
+    idx = np.digitize(conf, edges[1:-1], right=True)
+
+    mean_conf, accuracy, count = [], [], []
+    for b in range(len(edges) - 1):
+        in_bin = idx == b
+        if in_bin.any():
+            mean_conf.append(conf[in_bin].mean())
+            accuracy.append(correct[in_bin].mean())
+            count.append(in_bin.sum())
+    return np.array(mean_conf), np.array(accuracy), np.array(count)
 
 def brier(conf, correct):
     # How close is confidence to the outcome?
@@ -95,4 +116,32 @@ def bootstrap_ci(metric_fn, conf, correct, n_boot=1000, seed=0):
         values.append(metric_fn(conf[idx], correct[idx])) # SAME idx for both → pairs stay together
 
     low, high = np.nanpercentile(values, [2.5, 97.5])
+    return point, low, high
+
+
+def accuracy_at_coverage(conf, correct, target):
+    """Accuracy of the most confident `target` fraction of answers (e.g. 0.8 = top 80%)."""
+    coverage, accuracy, _ = risk_coverage(conf, correct)
+    k = np.searchsorted(coverage, target)          # first position where coverage >= target
+    return accuracy[min(k, len(accuracy) - 1)]
+
+
+
+def bootstrap_diff(metric_fn, conf_a, conf_b, correct, n_boot=1000, seed=0):
+    """CI for metric(A) − metric(B), using the SAME resampled questions for both."""
+    # For example, instead of saying Runner A's times range 10-14 mins, and Runner B's times range 11-15 minutes 
+    # (so they overlap), we keep track of the direct difference for each sampled point.
+    conf_a = np.asarray(conf_a, dtype=float)
+    conf_b = np.asarray(conf_b, dtype=float)
+    correct = np.asarray(correct, dtype=float)
+    keep = ~np.isnan(conf_a) & ~np.isnan(conf_b)
+    a, b, y = conf_a[keep], conf_b[keep], correct[keep]
+
+    point = metric_fn(a, y) - metric_fn(b, y)
+    rng = np.random.default_rng(seed)
+    diffs = []
+    for _ in range(n_boot):
+        idx = rng.integers(0, len(y), len(y))
+        diffs.append(metric_fn(a[idx], y[idx]) - metric_fn(b[idx], y[idx]))
+    low, high = np.nanpercentile(diffs, [2.5, 97.5])
     return point, low, high
