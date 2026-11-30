@@ -21,7 +21,7 @@ def load_table(split, data_dir="../data", results_dir="../results"):
     sm["sm_n_parsed"] = sm["answers"].apply(lambda ans: sum(a is not None for a in ans))
 
     # Merge with Token probability
-    m = data.merge(tp[["id", "conf", "mass", "pred"]].rename(columns={"conf": "tp_conf", "mass": "tp_mass"}), on="id")
+    m = data.merge(tp[["id", "conf", "mass", "pred", "probs"]].rename(columns={"conf": "tp_conf", "mass": "tp_mass"}), on="id")
     m["correct"] = (m["pred"] == m["answer"].map(lambda a: "ABCD"[a])).astype(int)
 
 
@@ -40,8 +40,7 @@ def load_table(split, data_dir="../data", results_dir="../results"):
     return m
 
 
-def results_table(table, n_boot=200):
-
+def results_table(table, methods=METHODS, n_boot=200):
     metrics = {
         "ECE": ece,
         "ECE (eq-mass)": lambda c, y: ece(c, y, strategy="quantile"),
@@ -51,7 +50,7 @@ def results_table(table, n_boot=200):
     }
 
     rows = []
-    for method_name, col in METHODS.items(): # outer loop: the 4 methods
+    for method_name, col in methods.items(): # outer loop: the 4 methods
         conf = table[col]
         row = {"method": method_name, "n": conf.notna().sum()}
         for metric_name, fn in metrics.items(): # inner loop: each metric
