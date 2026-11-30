@@ -4,6 +4,7 @@ from scipy.special import softmax
 from sklearn.linear_model import LogisticRegression
 from metrics import clean
 from sklearn.isotonic import IsotonicRegression
+from sklearn.preprocessing import StandardScaler
 
 # -------------------- TEMP SCALING --------------------
 
@@ -78,3 +79,24 @@ def apply_isotonic(model, conf):
 
 
 # -------------------- COMBINATION --------------------
+
+def fit_combiner(tbl, cols):
+    sub = tbl.dropna(subset=cols) # Drop rows missing any feature
+    X = np.column_stack([logit(sub[c]) for c in cols]) # Get table of confidence log probabilities
+    scaler = StandardScaler().fit(X)
+    model = LogisticRegression().fit(scaler.transform(X), sub["correct"])
+    comb = {"cols": cols, "scaler": scaler, "model": model}
+    return comb
+
+def apply_combiner(comb, tbl):
+    # Apply Logistic Regression model on combination of confidence features
+
+    cols = comb["cols"]
+    scaler = comb["scaler"]
+    model = comb["model"]
+
+    out = np.full(len(tbl), np.nan)
+    ok = tbl[cols].notna().all(axis=1).to_numpy() # rows with every feature present
+    X = np.column_stack([logit(tbl.loc[ok, c]) for c in cols])
+    out[ok] = model.predict_proba(scaler.transform(X))[:, 1]
+    return out
